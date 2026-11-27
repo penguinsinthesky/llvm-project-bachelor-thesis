@@ -113,15 +113,30 @@ static RegionInstanceStorage analyzeRegionInstances(MachineFunction &MF) {
   return InstanceStorage;
 }
 
-static bool filterInlinedRegions(RegionInstanceStorage &RegionInstances) {
-  RegionInstances.forEachInstance([](const RegionInstance &Instance) {
-    const size_t InstructionCount = Instance.Instructions.size();
+static bool filterInlinedRegions(const RegionInstanceStorage &RegionInstances) {
+  bool Modified = false;
 
-    errs() << "Instance of region \"" << Instance.RegionInfo.getRegionName()
-           << "\": " << InstructionCount << " instructions\n";
+  RegionInstances.forEachInstance([&Modified](const RegionInstance &Instance) {
+    const XRayInlinedFunctionInfo IFI =
+        Instance.RegionInfo.getInlinedFunctionInfo();
+
+    if (Instance.Instructions.size() < IFI.getInstructionThreshold() &&
+        !IFI.alwaysInstrument()) {
+      // remove region instance
+
+      for (auto *I : Instance.EnterProbes) {
+        I->eraseFromParent();
+      }
+
+      for (auto *I : Instance.ExitProbes) {
+        I->eraseFromParent();
+      }
+
+      Modified = true;
+    }
   });
 
-  return false; // TODO
+  return Modified;
 }
 
 namespace llvm {
