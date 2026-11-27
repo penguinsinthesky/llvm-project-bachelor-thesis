@@ -168,5 +168,7 @@ void llvm::initializeCodeGen(PassRegistry &Registry) {
   initializeWinEHPreparePass(Registry);
   initializeWindowsSecureHotPatchingPass(Registry);
   initializeXRayInstrumentationLegacyPass(Registry);
+  initializeXRayInlinedRegionInstanceWrapperPassPass(Registry);
+  initializeXRayInlinedRegionInstancePrinterLegacyPass(Registry);
   initializeXRayInlinedRegionFilterLegacyPass(Registry);
 }
