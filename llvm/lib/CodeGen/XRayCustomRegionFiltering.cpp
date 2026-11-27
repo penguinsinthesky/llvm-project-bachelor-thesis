@@ -1,6 +1,8 @@
 #include "llvm/CodeGen/XRayCustomRegionFiltering.h"
 #include "llvm/ADT/STLExtras.h"
 
+#include "../../compiler-rt/include/xray/xray_custom_region_kind.h"
+
 #include "llvm/ADT/DepthFirstIterator.h"
 #include "llvm/ADT/EquivalenceClasses.h"
 #include "llvm/CodeGen/MachineBasicBlock.h"
@@ -58,10 +60,14 @@ static RegionInstanceStorage analyzeRegionInstances(MachineFunction &MF) {
     for (auto &I : *Block) {
       // handle entry/exit of region
       if (I.getOpcode() == TargetOpcode::PATCHABLE_CUSTOM_REGION_ENTER) {
-        // new instance of region starts here
         const auto RegionInfo = XRayCustomRegionInfo::fromRegionInfoGlobal(
             cast<GlobalVariable>(I.getOperand(0).getGlobal()));
 
+        if (RegionInfo.getRegionKind() != INLINED_FUNCTION) {
+          continue;
+        }
+
+        // new instance of region starts here
         RegionInstanceId NewInstanceId =
             InstanceStorage.newInstance(RegionInfo, &I);
 
@@ -70,10 +76,14 @@ static RegionInstanceStorage analyzeRegionInstances(MachineFunction &MF) {
 
         assert(Inserted && "Encountered entry probe for already open region");
       } else if (I.getOpcode() == TargetOpcode::PATCHABLE_CUSTOM_REGION_EXIT) {
-        // instance of region is closed here
         const auto RegionInfo = XRayCustomRegionInfo::fromRegionInfoGlobal(
             cast<GlobalVariable>(I.getOperand(0).getGlobal()));
 
+        if (RegionInfo.getRegionKind() != INLINED_FUNCTION) {
+          continue;
+        }
+
+        // instance of region is closed here
         auto InstanceIt = RIn.find(RegionInfo);
         assert((InstanceIt != RIn.end()) &&
                "Exited region that was currently not open");
