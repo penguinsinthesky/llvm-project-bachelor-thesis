@@ -139,8 +139,9 @@ bool RegionInstance::join(const RegionInstance &Other) {
   assert((!Invalidated && !Other.Invalidated) &&
          "Cannot join invalidated region instances");
 
-  return set_union(EnterProbes, Other.EnterProbes) ||
-         set_union(ExitProbes, Other.ExitProbes) ||
+  // must be bitwise so all unions are always done
+  return set_union(EnterProbes, Other.EnterProbes) |
+         set_union(ExitProbes, Other.ExitProbes) |
          set_union(Instructions, Other.Instructions);
 }
 
