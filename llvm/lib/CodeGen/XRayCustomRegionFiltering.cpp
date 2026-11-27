@@ -164,7 +164,10 @@ RegionInstanceStorage::newInstance(const XRayCustomRegionInfo RegionInfo,
 RegionInstance &RegionInstanceStorage::operator[](const RegionInstanceId Id) {
   const auto Leader = Eq.findLeader(Id);
   const size_t Index = *Leader;
-  return Storage[Index];
+  auto &Instance = Storage[Index];
+  assert((!Instance.Invalidated) &&
+         "Cannot retrieve invalidated region instance");
+  return Instance;
 }
 
 const RegionInstance &
