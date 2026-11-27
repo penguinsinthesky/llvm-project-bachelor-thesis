@@ -56,6 +56,8 @@ public:
     }
   }
 
+  void print(raw_ostream &OS) const;
+
 private:
   EquivalenceClasses<RegionInstanceId> Eq;
   SmallVector<RegionInstance, 4> Storage;
@@ -73,22 +75,15 @@ public:
   Result run(MachineFunction &MF, MachineFunctionAnalysisManager &AM);
 };
 
-class XRayInlinedRegionInstanceWrapperPass : public MachineFunctionPass {
+class XRayInlinedRegionInstancePrinter
+    : public RequiredPassInfoMixin<XRayInlinedRegionInstancePrinter> {
+  raw_ostream &OS;
+
 public:
-  static char ID;
+  explicit XRayInlinedRegionInstancePrinter(raw_ostream &OS) : OS(OS) {}
 
-  XRayInlinedRegionInstanceWrapperPass();
-
-  RegionInstanceStorage &getRegionInstances() { return RegionInstances; }
-
-  const RegionInstanceStorage &getRegionInstances() const {
-    return RegionInstances;
-  }
-
-protected:
-  bool runOnMachineFunction(MachineFunction &MF) override;
-
-  RegionInstanceStorage RegionInstances;
+  PreservedAnalyses run(MachineFunction &MF,
+                        MachineFunctionAnalysisManager &AM);
 };
 
 class XRayInlinedRegionFilterPass

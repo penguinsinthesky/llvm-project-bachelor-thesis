@@ -124,29 +124,6 @@ static bool filterInlinedRegions(RegionInstanceStorage &RegionInstances) {
   return false; // TODO
 }
 
-namespace {
-
-class XRayInlinedRegionFilterLegacy : public MachineFunctionPass {
-public:
-  static char ID;
-
-  XRayInlinedRegionFilterLegacy() : MachineFunctionPass(ID) {}
-
-protected:
-  bool runOnMachineFunction(MachineFunction &MF) override {
-    auto &InstanceAnalysisPass =
-        getAnalysis<XRayInlinedRegionInstanceWrapperPass>();
-    return filterInlinedRegions(InstanceAnalysisPass.getRegionInstances());
-  }
-
-  void getAnalysisUsage(AnalysisUsage &AU) const override {
-    AU.addRequired<XRayInlinedRegionInstanceWrapperPass>();
-    MachineFunctionPass::getAnalysisUsage(AU);
-  }
-};
-
-} // namespace
-
 namespace llvm {
 
 RegionInstance::RegionInstance(const XRayCustomRegionInfo RegionInfo,
@@ -215,6 +192,15 @@ void RegionInstanceStorage::join(const RegionInstanceId A,
   assert(*UnionLeader == ALeader);
 }
 
+void RegionInstanceStorage::print(raw_ostream &OS) const {
+  forEachInstance([&](const RegionInstance &Instance) {
+    const size_t InstructionCount = Instance.Instructions.size();
+
+    OS << Instance.RegionInfo.getRegionName() << ": " << InstructionCount
+       << " instructions\n";
+  });
+}
+
 AnalysisKey XRayInlinedRegionInstanceAnalysis::Key;
 
 XRayInlinedRegionInstanceAnalysis::Result
@@ -223,13 +209,11 @@ XRayInlinedRegionInstanceAnalysis::run(
   return analyzeRegionInstances(MF);
 }
 
-XRayInlinedRegionInstanceWrapperPass::XRayInlinedRegionInstanceWrapperPass()
-    : MachineFunctionPass(ID) {}
-
-bool XRayInlinedRegionInstanceWrapperPass::runOnMachineFunction(
-    MachineFunction &MF) {
-  RegionInstances = analyzeRegionInstances(MF);
-  return false;
+PreservedAnalyses
+XRayInlinedRegionInstancePrinter::run(MachineFunction &MF,
+                                      MachineFunctionAnalysisManager &AM) {
+  AM.getResult<XRayInlinedRegionInstanceAnalysis>(MF).print(OS);
+  return PreservedAnalyses::all();
 }
 
 PreservedAnalyses
@@ -241,11 +225,81 @@ XRayInlinedRegionFilterPass::run(MachineFunction &MF,
 }
 } // namespace llvm
 
+// legacy passes since codegen still uses old pm
+namespace {
+class XRayInlinedRegionInstanceWrapperPass : public MachineFunctionPass {
+public:
+  static char ID;
+
+  XRayInlinedRegionInstanceWrapperPass() : MachineFunctionPass(ID) {}
+
+  RegionInstanceStorage &getRegionInstances() { return RegionInstances; }
+
+protected:
+  bool runOnMachineFunction(MachineFunction &MF) override {
+    RegionInstances = analyzeRegionInstances(MF);
+    return false;
+  }
+
+  RegionInstanceStorage RegionInstances;
+};
+
+class XRayInlinedRegionInstancePrinterLegacy : public MachineFunctionPass {
+public:
+  static char ID;
+
+  XRayInlinedRegionInstancePrinterLegacy() : MachineFunctionPass(ID) {}
+
+protected:
+  bool runOnMachineFunction(MachineFunction &MF) override {
+    getAnalysis<XRayInlinedRegionInstanceWrapperPass>()
+        .getRegionInstances()
+        .print(errs());
+    return false;
+  }
+
+  void getAnalysisUsage(AnalysisUsage &AU) const override {
+    AU.addRequired<XRayInlinedRegionInstanceWrapperPass>();
+    MachineFunctionPass::getAnalysisUsage(AU);
+  }
+};
+
+class XRayInlinedRegionFilterLegacy : public MachineFunctionPass {
+public:
+  static char ID;
+
+  XRayInlinedRegionFilterLegacy() : MachineFunctionPass(ID) {}
+
+protected:
+  bool runOnMachineFunction(MachineFunction &MF) override {
+    auto &InstanceAnalysisPass =
+        getAnalysis<XRayInlinedRegionInstanceWrapperPass>();
+    return filterInlinedRegions(InstanceAnalysisPass.getRegionInstances());
+  }
+
+  void getAnalysisUsage(AnalysisUsage &AU) const override {
+    AU.addRequired<XRayInlinedRegionInstanceWrapperPass>();
+    MachineFunctionPass::getAnalysisUsage(AU);
+  }
+};
+} // namespace
+
 INITIALIZE_PASS(XRayInlinedRegionInstanceWrapperPass,
                 "xray-inlined-region-instance",
                 "Collects instances of inlined XRay custom regions", false,
                 true)
 char XRayInlinedRegionInstanceWrapperPass::ID = 0;
+
+INITIALIZE_PASS_BEGIN(
+    XRayInlinedRegionInstancePrinterLegacy,
+    "print-xray-inlined-region-instance",
+    "Prints analysis results from xray-inlined-region-instance", false, false)
+INITIALIZE_PASS_DEPENDENCY(XRayInlinedRegionInstanceWrapperPass)
+INITIALIZE_PASS_END(XRayInlinedRegionInstancePrinterLegacy,
+                    "print-xray-inlined-region-instance",
+                    "Prints analysis results from xray-inlined-region-instance",
+                    false, false)
+char XRayInlinedRegionInstancePrinterLegacy::ID = 0;
 
 char XRayInlinedRegionFilterLegacy::ID = 0;
 char &llvm::XRayInlinedRegionsFilterID = XRayInlinedRegionFilterLegacy::ID;
