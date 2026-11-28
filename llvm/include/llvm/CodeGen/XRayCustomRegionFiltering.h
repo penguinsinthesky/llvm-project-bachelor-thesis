@@ -1,8 +1,6 @@
 #ifndef LLVM_XRAYCUSTOMREGIONFILTERING_H
 #define LLVM_XRAYCUSTOMREGIONFILTERING_H
 
-#include "MachineFunctionPass.h"
-
 #include "llvm/ADT/EquivalenceClasses.h"
 #include "llvm/CodeGen/MachineFunctionAnalysisManager.h"
 #include "llvm/CodeGen/MachineInstr.h"
