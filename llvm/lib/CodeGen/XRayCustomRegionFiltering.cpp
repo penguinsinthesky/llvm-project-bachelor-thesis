@@ -17,8 +17,8 @@
 using namespace llvm;
 
 static RegionInstanceStorage analyzeRegionInstances(MachineFunction &MF) {
-  // TODO extend to stack to support nesting
-  using DataflowFact = SmallDenseMap<XRayCustomRegionInfo, RegionInstanceId>;
+  using Stack = SmallVector<RegionInstanceId, 2>;
+  using DataflowFact = SmallDenseMap<XRayCustomRegionInfo, Stack>;
 
   RegionInstanceStorage InstanceStorage;
 
@@ -43,16 +43,24 @@ static RegionInstanceStorage analyzeRegionInstances(MachineFunction &MF) {
       // skip first pred here
       for (const auto *Pred : drop_begin(Block->predecessors(), 1)) {
         const auto &PredRegions = ROuts[Pred];
-        for (const auto &[RegionInfo, InstanceId] : PredRegions) {
+        for (const auto &[RegionInfo, IncomingInstanceStack] : PredRegions) {
           // since regions are well-formed, we expect all incoming edges to
           // have the same open regions
-          auto SameRegion = RIn.find(RegionInfo);
+          auto OwnInstanceStackIt = RIn.find(RegionInfo);
 
-          assert((SameRegion != RIn.end()) &&
+          assert((OwnInstanceStackIt != RIn.end()) &&
                  "Incoming edge has an open region which others don't have");
 
-          // join incoming instances
-          InstanceStorage.join(SameRegion->second, InstanceId);
+          const Stack &OwnInstanceStack = OwnInstanceStackIt->second;
+
+          assert((IncomingInstanceStack.size() == OwnInstanceStack.size()) &&
+                 "Two incoming region instances with different stack heights");
+
+          // join all incoming instances of this region
+          for (const auto [OwnInstance, IncomingInstance] :
+               zip(OwnInstanceStack, IncomingInstanceStack)) {
+            InstanceStorage.join(OwnInstance, IncomingInstance);
+          }
         }
       }
     }
@@ -71,10 +79,9 @@ static RegionInstanceStorage analyzeRegionInstances(MachineFunction &MF) {
         RegionInstanceId NewInstanceId =
             InstanceStorage.newInstance(RegionInfo, &I);
 
-        const auto [_, Inserted] =
-            RIn.insert(std::make_pair(RegionInfo, NewInstanceId));
-
-        assert(Inserted && "Encountered entry probe for already open region");
+        // create empty stack in RIn if this is the first instance
+        auto &InstanceStack = RIn[RegionInfo];
+        InstanceStack.push_back(NewInstanceId);
       } else if (I.getOpcode() == TargetOpcode::PATCHABLE_CUSTOM_REGION_EXIT) {
         const auto RegionInfo = XRayCustomRegionInfo::fromRegionInfoGlobal(
             cast<GlobalVariable>(I.getOperand(0).getGlobal()));
@@ -84,20 +91,26 @@ static RegionInstanceStorage analyzeRegionInstances(MachineFunction &MF) {
         }
 
         // instance of region is closed here
-        auto InstanceIt = RIn.find(RegionInfo);
-        assert((InstanceIt != RIn.end()) &&
+        auto InstanceStackIt = RIn.find(RegionInfo);
+        assert((InstanceStackIt != RIn.end() &&
+                InstanceStackIt->second.size() > 0) &&
                "Exited region that was currently not open");
 
-        RegionInstance &Instance = InstanceStorage[InstanceIt->second];
+        // close instance by popping it from the stack for this region
+        auto &InstanceStack = InstanceStackIt->second;
+        RegionInstanceId ClosedInstanceId = InstanceStack.pop_back_val();
+        RegionInstance &ClosedInstance = InstanceStorage[ClosedInstanceId];
 
-        Instance.ExitProbes.insert(&I); // record exit probe
-        RIn.erase(InstanceIt);          // remove from currently open regions
+        ClosedInstance.ExitProbes.insert(&I); // record exit probe
       } else {
         // add instructions to sets of all currently open regions
         // (does not include probe instructions themselves)
-        for (const auto [_, InstanceId] : RIn) {
-          RegionInstance &Instance = InstanceStorage[InstanceId];
-          Instance.Instructions.insert(&I);
+        for (const auto &[_, InstanceStack] : RIn) {
+          // for each region, count instruction for every open instance
+          for (const RegionInstanceId InstanceId : InstanceStack) {
+            RegionInstance &Instance = InstanceStorage[InstanceId];
+            Instance.Instructions.insert(&I);
+          }
         }
       }
     }
