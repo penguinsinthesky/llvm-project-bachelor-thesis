@@ -22,10 +22,12 @@ struct RegionInstance {
 
   bool join(const RegionInstance &Other);
 
-  void invalidate();
+  void eraseFromParent();
 
 private:
   bool Invalidated;
+
+  void invalidate();
 
   friend class RegionInstanceStorage;
 };
@@ -41,17 +43,21 @@ public:
 
   void join(RegionInstanceId A, RegionInstanceId B);
 
-  template <typename FuncT> void forEachInstance(FuncT Consumer) const {
-    for (const auto *I : Eq) {
+  template <typename FuncT> void forEachInstance(FuncT Consumer) {
+    for (auto *I : Eq) {
       if (!I->isLeader()) {
         continue;
       }
 
       const RegionInstanceId Index = I->getData();
-      const RegionInstance &Instance = Storage[Index];
+      RegionInstance &Instance = Storage[Index];
       assert(!Instance.Invalidated && "Invalidated region cannot be leader");
       Consumer(Instance);
     }
+  }
+
+  template <typename FuncT> void forEachInstance(FuncT Consumer) const {
+    const_cast<RegionInstanceStorage *>(this)->forEachInstance(Consumer);
   }
 
   void print(raw_ostream &OS) const;
