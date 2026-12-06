@@ -48,6 +48,14 @@ static RegionInstanceStorage analyzeRegionInstances(MachineFunction &MF) {
           // have the same open regions
           auto OwnInstanceStackIt = RIn.find(RegionInfo);
 
+          if (IncomingInstanceStack.empty()) {
+            assert((OwnInstanceStackIt == RIn.end() ||
+                    OwnInstanceStackIt->second.empty()) &&
+                   "Block has an open region instance which a new incoming "
+                   "edge does not have");
+            continue; // skip this incoming edge
+          }
+
           assert((OwnInstanceStackIt != RIn.end()) &&
                  "Incoming edge has an open region which others don't have");
 
