@@ -137,7 +137,7 @@ static RegionInstanceStorage analyzeRegionInstances(MachineFunction &MF) {
 static bool filterInlinedRegions(const RegionInstanceStorage &RegionInstances) {
   bool Modified = false;
 
-  RegionInstances.forEachInstance([&Modified](const RegionInstance &Instance) {
+  RegionInstances.forEachInstance([&Modified](RegionInstance &Instance) {
     const XRayInlinedFunctionInfo IFI =
         Instance.RegionInfo.getInlinedFunctionInfo();
 
@@ -145,14 +145,7 @@ static bool filterInlinedRegions(const RegionInstanceStorage &RegionInstances) {
         !IFI.alwaysInstrument()) {
       // remove region instance
 
-      for (auto *I : Instance.EnterProbes) {
-        I->eraseFromParent();
-      }
-
-      for (auto *I : Instance.ExitProbes) {
-        I->eraseFromParent();
-      }
-
+      Instance.eraseFromParent();
       Modified = true;
     }
   });
@@ -182,6 +175,24 @@ bool RegionInstance::join(const RegionInstance &Other) {
          set_union(ExitProbes, Other.ExitProbes) |
          set_union(Instructions, Other.Instructions);
 #pragma clang diagnostic pop
+}
+
+void RegionInstance::eraseFromParent() {
+  invalidate();
+
+  for (auto *I : EnterProbes) {
+    if (I->shouldUpdateAdditionalCallInfo()) {
+      I->getMF()->eraseAdditionalCallInfo(I);
+    }
+    I->eraseFromParent();
+  }
+
+  for (auto *I : ExitProbes) {
+    if (I->shouldUpdateAdditionalCallInfo()) {
+      I->getMF()->eraseAdditionalCallInfo(I);
+    }
+    I->eraseFromParent();
+  }
 }
 
 void RegionInstance::invalidate() {
