@@ -176,9 +176,12 @@ bool RegionInstance::join(const RegionInstance &Other) {
          "Cannot join invalidated region instances");
 
   // must be bitwise so all unions are always done
+#pragma clang diagnostic push
+#pragma clang diagnostic ignored "-Wbitwise-instead-of-logical"
   return set_union(EnterProbes, Other.EnterProbes) |
          set_union(ExitProbes, Other.ExitProbes) |
          set_union(Instructions, Other.Instructions);
+#pragma clang diagnostic pop
 }
 
 void RegionInstance::invalidate() {
