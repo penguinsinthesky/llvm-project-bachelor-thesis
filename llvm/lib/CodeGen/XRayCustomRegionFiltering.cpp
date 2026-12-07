@@ -37,11 +37,16 @@ static RegionInstanceStorage analyzeRegionInstances(MachineFunction &MF) {
     if (Block->pred_size() > 0) {
       // merge incoming regions
 
+      // ignore reflexive edges by filtering out predecessors == Block
+      auto Preds = make_filter_range(
+          Block->predecessors(),
+          [=](const MachineBasicBlock *Pred) { return Pred != Block; });
+
       // initialize with incoming regions from first pred
-      RIn = ROuts[*Block->pred_begin()];
+      RIn = ROuts[*Preds.begin()];
 
       // skip first pred here
-      for (const auto *Pred : drop_begin(Block->predecessors(), 1)) {
+      for (const auto *Pred : drop_begin(Preds, 1)) {
         const auto &PredRegions = ROuts[Pred];
         for (const auto &[RegionInfo, IncomingInstanceStack] : PredRegions) {
           // since regions are well-formed, we expect all incoming edges to
