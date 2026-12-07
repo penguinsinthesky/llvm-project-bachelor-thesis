@@ -29,9 +29,17 @@ static RegionInstanceStorage analyzeRegionInstances(MachineFunction &MF) {
     ROuts.insert(std::make_pair(&Block, DataflowFact()));
   }
 
-  ReversePostOrderTraversal<MachineFunction *> RPO(&MF);
+  // start worklist with RPO for fast convergence
+  // since we pop from the back, initialize it with regular PO
+  auto PostOrder = post_order(&MF);
+  SmallVector<MachineBasicBlock *, 4> Worklist(PostOrder.begin(),
+                                               PostOrder.end());
+  // remember which block is enqueued
+  SmallPtrSet<MachineBasicBlock *, 4> Enqueued(Worklist.begin(),
+                                               Worklist.end());
 
-  for (auto *Block : RPO) {
+  while (!Worklist.empty()) {
+    MachineBasicBlock *Block = Worklist.pop_back_val();
     DataflowFact RIn;
 
     if (Block->pred_size() > 0) {
@@ -132,8 +140,19 @@ static RegionInstanceStorage analyzeRegionInstances(MachineFunction &MF) {
     assert((PrevROut != ROuts.end()) &&
            "Updating R_out for block with no previous R_out");
 
+    bool Changed = PrevROut->second != RIn; // TODO may need custom equality
     // update ROut for this block
     PrevROut->second = std::move(RIn);
+
+    if (Changed) {
+      // if dataflow facts for this block were changed, enqueue all successors
+      for (auto *Succ : Block->successors()) {
+        if (Enqueued.insert(Succ).second) {
+          // only put into worklist if it isn't already in there
+          Worklist.push_back(Succ);
+        }
+      }
+    }
   }
 
   return InstanceStorage;
