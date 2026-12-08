@@ -14,6 +14,14 @@
 #include "llvm/InitializePasses.h"
 #include "llvm/Transforms/Utils/XRayCustomRegionInstrumentation.h"
 
+/* Remaining TODO:
+ * - write tests that explicitly test removal/non-removal
+ * - write a bit of documentation
+ * - check if worklist is actually necessary or if one RPO pass suffices
+ * - if worklist is necessary, verify that equality of dataflow facts is the
+ * right condition to enqueue successors
+ */
+
 using namespace llvm;
 
 using Stack = SmallVector<RegionInstanceId, 2>;
@@ -190,7 +198,7 @@ static RegionInstanceStorage analyzeRegionInstances(MachineFunction &MF) {
     assert((PrevROut != ROuts.end()) &&
            "Updating R_out for block with no previous R_out");
 
-    bool Changed = PrevROut->second != RIn; // TODO may need custom equality
+    bool Changed = PrevROut->second != RIn;
     // update ROut for this block
     PrevROut->second = std::move(RIn);
 
