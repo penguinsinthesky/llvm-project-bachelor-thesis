@@ -1356,8 +1356,9 @@ void X86AsmPrinter::LowerCustomRegionProbe(const MachineInstr &MI,
 
   OutStreamer->AddComment("xray custom region end.");
 
-  // record so sled entry & custom region info entry will be emitted
-  recordCustomRegionSled(CurSled, MI, SK, 2);
+  // custom region sleds use sled version 3 as they store the region's global
+  // variable instead of their parent function
+  recordCustomRegionSled(CurSled, MI, SK, 3);
 }
 
 void X86AsmPrinter::LowerPATCHABLE_FUNCTION_ENTER(const MachineInstr &MI,
