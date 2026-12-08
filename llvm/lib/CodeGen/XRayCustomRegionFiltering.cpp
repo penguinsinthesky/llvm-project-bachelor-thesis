@@ -16,10 +16,61 @@
 
 using namespace llvm;
 
-static RegionInstanceStorage analyzeRegionInstances(MachineFunction &MF) {
-  using Stack = SmallVector<RegionInstanceId, 2>;
-  using DataflowFact = SmallDenseMap<XRayCustomRegionInfo, Stack>;
+using Stack = SmallVector<RegionInstanceId, 2>;
+using DataflowFact = SmallDenseMap<XRayCustomRegionInfo, Stack>;
 
+static bool assertConvergence(
+    const MachineFunction &MF,
+    SmallDenseMap<const MachineBasicBlock *, DataflowFact> &ROuts) {
+  for (const auto &Block : MF) {
+
+    auto CountIncoming = [](const DataflowFact &DF) {
+      return count_if(DF,
+                      [](const std::pair<XRayCustomRegionInfo, Stack> &Item) {
+                        return !Item.second.empty();
+                      });
+    };
+
+    if (Block.pred_size() > 0) {
+      DataflowFact RIn = ROuts[*Block.pred_begin()];
+
+      const auto IncomingCount = CountIncoming(RIn);
+
+      for (const auto *Pred : drop_begin(Block.predecessors(), 1)) {
+        const auto &PredRegions = ROuts[Pred];
+
+        assert((IncomingCount == CountIncoming(PredRegions)) &&
+               "Incoming edges have different number of open regions");
+
+        for (const auto &[RegionInfo, IncomingInstanceStack] : PredRegions) {
+          // since regions are well-formed, we expect all incoming edges to
+          // have the same open regions
+          auto OwnInstanceStackIt = RIn.find(RegionInfo);
+
+          if (IncomingInstanceStack.empty()) {
+            assert((OwnInstanceStackIt == RIn.end() ||
+                    OwnInstanceStackIt->second.empty()) &&
+                   "Block has an open region instance which a new incoming "
+                   "edge does not have");
+            continue; // skip this incoming edge
+          }
+
+          assert((OwnInstanceStackIt != RIn.end()) &&
+                 "Incoming edge has an open region which others don't have");
+
+          const Stack &OwnInstanceStack = OwnInstanceStackIt->second;
+
+          assert((IncomingInstanceStack.size() == OwnInstanceStack.size()) &&
+                 "Two incoming region instances with different stack heights");
+        }
+      }
+    }
+  }
+
+  return true;
+}
+
+static RegionInstanceStorage analyzeRegionInstances(MachineFunction &MF) {
   RegionInstanceStorage InstanceStorage;
 
   SmallDenseMap<const MachineBasicBlock *, DataflowFact> ROuts;
@@ -57,30 +108,29 @@ static RegionInstanceStorage analyzeRegionInstances(MachineFunction &MF) {
       for (const auto *Pred : drop_begin(Preds, 1)) {
         const auto &PredRegions = ROuts[Pred];
         for (const auto &[RegionInfo, IncomingInstanceStack] : PredRegions) {
-          // since regions are well-formed, we expect all incoming edges to
-          // have the same open regions
           auto OwnInstanceStackIt = RIn.find(RegionInfo);
 
           if (IncomingInstanceStack.empty()) {
-            assert((OwnInstanceStackIt == RIn.end() ||
-                    OwnInstanceStackIt->second.empty()) &&
-                   "Block has an open region instance which a new incoming "
-                   "edge does not have");
             continue; // skip this incoming edge
           }
 
-          assert((OwnInstanceStackIt != RIn.end()) &&
-                 "Incoming edge has an open region which others don't have");
+          if (OwnInstanceStackIt == RIn.end()) {
+            // RIn does not already have an open region instance for that
+            // region, insert the incoming instance stack
+            RIn.insert(std::make_pair(RegionInfo, IncomingInstanceStack));
+          } else {
+            // RIn already contains this open region instance, join it with the
+            // new incoming
 
-          const Stack &OwnInstanceStack = OwnInstanceStackIt->second;
+            const Stack &OwnInstanceStack = OwnInstanceStackIt->second;
+            assert(
+                (IncomingInstanceStack.size() == OwnInstanceStack.size()) &&
+                "Two incoming region instances with different stack heights");
 
-          assert((IncomingInstanceStack.size() == OwnInstanceStack.size()) &&
-                 "Two incoming region instances with different stack heights");
-
-          // join all incoming instances of this region
-          for (const auto [OwnInstance, IncomingInstance] :
-               zip(OwnInstanceStack, IncomingInstanceStack)) {
-            InstanceStorage.join(OwnInstance, IncomingInstance);
+            for (const auto [OwnInstance, IncomingInstance] :
+                 zip(OwnInstanceStack, IncomingInstanceStack)) {
+              InstanceStorage.join(OwnInstance, IncomingInstance);
+            }
           }
         }
       }
@@ -154,6 +204,9 @@ static RegionInstanceStorage analyzeRegionInstances(MachineFunction &MF) {
       }
     }
   }
+
+  // verify when DF has converged (only if assertions are on)
+  assert(assertConvergence(MF, ROuts));
 
   return InstanceStorage;
 }
