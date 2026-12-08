@@ -5116,7 +5116,7 @@ void AsmPrinter::emitXRayTable() {
         WordSizeBytes);
     OutStreamer->emitValueImpl(
         MCBinaryExpr::createSub(
-            MCSymbolRefExpr::create(CurrentFnBegin, Ctx),
+            MCSymbolRefExpr::create(Sled.Function, Ctx),
             MCBinaryExpr::createAdd(MCSymbolRefExpr::create(Dot, Ctx),
                                     MCConstantExpr::create(WordSizeBytes, Ctx),
                                     Ctx),
