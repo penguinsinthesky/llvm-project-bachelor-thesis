@@ -937,6 +937,19 @@ bool FastISel::selectXRayTypedEvent(const CallInst *I) {
   return true;
 }
 
+bool FastISel::selectXRayCustomRegionProbe(const CallInst *I, unsigned Opcode) {
+  assert((Opcode == TargetOpcode::PATCHABLE_CUSTOM_REGION_ENTER ||
+          Opcode == TargetOpcode::PATCHABLE_CUSTOM_REGION_EXIT) &&
+         "Illegal MIR opcode for selecting XRay custom regions probes");
+
+  const auto *RegionInfoGlobal = cast<GlobalVariable>(I->getArgOperand(0));
+
+  BuildMI(*FuncInfo.MBB, FuncInfo.InsertPt, MIMD, TII.get(Opcode))
+      .addGlobalAddress(RegionInfoGlobal);
+
+  return true;
+}
+
 /// Returns an AttributeList representing the attributes applied to the return
 /// value of the given call.
 static AttributeList getReturnAttrs(FastISel::CallLoweringInfo &CLI) {
@@ -1435,6 +1448,12 @@ bool FastISel::selectIntrinsicCall(const IntrinsicInst *II) {
     return selectXRayCustomEvent(II);
   case Intrinsic::xray_typedevent:
     return selectXRayTypedEvent(II);
+  case Intrinsic::xray_customregionenter:
+    return selectXRayCustomRegionProbe(
+        II, TargetOpcode::PATCHABLE_CUSTOM_REGION_ENTER);
+  case Intrinsic::xray_customregionexit:
+    return selectXRayCustomRegionProbe(
+        II, TargetOpcode::PATCHABLE_CUSTOM_REGION_EXIT);
   }
 
   return fastLowerIntrinsicCall(II);

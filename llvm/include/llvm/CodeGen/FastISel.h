@@ -523,6 +523,7 @@ protected:
   bool selectExtractValue(const User *U);
   bool selectXRayCustomEvent(const CallInst *II);
   bool selectXRayTypedEvent(const CallInst *II);
+  bool selectXRayCustomRegionProbe(const CallInst *I, unsigned Opcode);
 
   bool shouldOptForSize(const MachineFunction *MF) const {
     // TODO: Implement PGSO.
