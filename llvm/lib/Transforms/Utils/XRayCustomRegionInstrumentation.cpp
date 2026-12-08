@@ -168,9 +168,13 @@ GlobalVariable *XRayCustomRegionInserter::createRegionInfoGlobal(
   Constant *StructLiteral =
       ConstantStruct::get(StructTy, {KindConstant, RegionNameGlobal});
 
-  auto *RegionInfoGlobal =
-      new GlobalVariable(M, StructTy, true, GlobalValue::PrivateLinkage,
-                         StructLiteral, "xray_custom_region");
+  auto *RegionInfoGlobal = new GlobalVariable(
+      M, StructTy, true,
+      // use internal linkage for symbol to appear in the symbol table
+      GlobalValue::InternalLinkage, StructLiteral,
+      // use region name as symbol name for name resolution
+      RegionName);
+
   // store this in our own section
   RegionInfoGlobal->setSection(SectionName);
 
