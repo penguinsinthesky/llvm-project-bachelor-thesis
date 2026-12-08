@@ -5261,9 +5261,8 @@ void AsmPrinter::recordCustomRegionSled(MCSymbol *Sled, const MachineInstr &MI,
   bool AlwaysInstrument =
       Attr.isStringAttribute() && Attr.getValueAsString() == "xray-always";
 
-  // TODO use global addr as function here?
   const auto FunctionEntry = XRayFunctionEntry{
-      Sled, CurrentFnSym, Kind, AlwaysInstrument, &F, Version};
+      Sled, getSymbol(RegionInfoGlobal), Kind, AlwaysInstrument, &F, Version};
 
   if (const auto ExistingRegion = CustomRegionInfos.find(RegionInfoGlobal);
       ExistingRegion != CustomRegionInfos.end()) {
