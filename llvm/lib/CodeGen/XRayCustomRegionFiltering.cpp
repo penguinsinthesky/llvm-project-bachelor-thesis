@@ -252,14 +252,14 @@ RegionInstanceStorage::operator[](const RegionInstanceId Id) const {
 
 void RegionInstanceStorage::join(const RegionInstanceId A,
                                  const RegionInstanceId B) {
-  if (A == B) {
+  const RegionInstanceId ALeader = Eq.getLeaderValue(A);
+  const RegionInstanceId BLeader = Eq.getLeaderValue(B);
+
+  if (ALeader == BLeader) {
     // this can happen in diamond shaped CFGs where one entry probe is
     // followed by one exit probe with branching in between.
     return;
   }
-
-  const RegionInstanceId ALeader = Eq.getLeaderValue(A);
-  const RegionInstanceId BLeader = Eq.getLeaderValue(B);
 
   Storage[ALeader].join(Storage[BLeader]); // join both instances into A
 
