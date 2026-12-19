@@ -14,7 +14,6 @@
 #ifndef XRAY_INTERFACE_INTERNAL_H
 #define XRAY_INTERFACE_INTERNAL_H
 
-#include "sanitizer_common/sanitizer_common.h"
 #include "sanitizer_common/sanitizer_platform.h"
 #include "xray/xray_defs.h"
 #include "xray/xray_interface.h"
@@ -160,7 +159,7 @@ bool patchCustomRegionExit(bool Enable, uint32_t FuncId,
 
 template <class H, typename = std::enable_if_t<
                        std::is_invocable_v<H, int32_t, XRayFunctionSledIndex>>>
-bool enumerate_functions(const XRaySledMap &InstrMap,
+void enumerate_functions(const XRaySledMap &InstrMap,
                          H Handler) XRAY_NEVER_INSTRUMENT {
   size_t FuncId = 1;
 
@@ -169,42 +168,17 @@ bool enumerate_functions(const XRaySledMap &InstrMap,
     const XRaySledEntry *StartSled = &InstrMap.Sleds[I++];
     size_t NumSledsInFunction = 1;
 
-    if (StartSled->Kind == CUSTOM_REGION_ENTRY) {
-      // consume all additional entry sleds
-      while (I < InstrMap.Entries &&
-             InstrMap.Sleds[I].Kind == CUSTOM_REGION_ENTRY) {
-        ++I;
-        ++NumSledsInFunction;
-      }
+    const auto Function = StartSled->function();
 
-      if (I >= InstrMap.Entries ||
-          InstrMap.Sleds[I].Kind != CUSTOM_REGION_EXIT) {
-        __sanitizer::Report("There must be at least one exit sled\n");
-        return false;
-      }
-
-      // consume all additional exit sleds
-      while (I < InstrMap.Entries &&
-             InstrMap.Sleds[I].Kind == CUSTOM_REGION_EXIT) {
-        ++I;
-        ++NumSledsInFunction;
-      }
-    } else {
-      const auto Function = StartSled->function();
-
-      // consume all non-custom region sleds from the same function
-      while (I < InstrMap.Entries && InstrMap.Sleds[I].function() == Function &&
-             InstrMap.Sleds[I].Kind != CUSTOM_REGION_ENTRY &&
-             InstrMap.Sleds[I].Kind != CUSTOM_REGION_EXIT) {
-        ++I;
-        ++NumSledsInFunction;
-      }
+    // consume all sleds from this function
+    while (I < InstrMap.Entries && InstrMap.Sleds[I].function() == Function) {
+      ++I;
+      ++NumSledsInFunction;
     }
 
     Handler(FuncId++, XRayFunctionSledIndex{.Begin = StartSled,
                                             .Size = NumSledsInFunction});
   }
-  return true;
 }
 
 } // namespace __xray
