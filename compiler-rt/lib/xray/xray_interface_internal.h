@@ -47,6 +47,10 @@ struct XRaySledEntry {
   unsigned char AlwaysInstrument;
   unsigned char Version;
   unsigned char Padding[13]; // Need 32 bytes
+
+  /// Function symbol the sled is located in.
+  /// For custom regions, this is the region's global variable symbol as the
+  /// original function might not exist anymore.
   uint64_t function() const {
     // The target address is relative to the location of the Function variable.
     return reinterpret_cast<uint64_t>(&Function) + Function;
