@@ -18,17 +18,6 @@ public:
                         LoopStandardAnalysisResults &, LPMUpdater &);
 };
 
-/**
- * Pass that automatically instruments loop bodies for all outer loops
- * in a function. If an outer loop already has the llvm.loop.xray.instrument
- * metadata, it is left untouched.
- */
-class XRayOuterLoopInstrumentPass
-    : public RequiredPassInfoMixin<XRayOuterLoopInstrumentPass> {
-public:
-  PreservedAnalyses run(Function &F, FunctionAnalysisManager &FAM);
-};
-
 } // namespace llvm
 
 #endif // LLVM_XRAYLOOPINSTRUMENT_H

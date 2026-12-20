@@ -128,8 +128,7 @@ CODEGENOPT(XRayInstrumentInlined , 1, 0, Benign) ///< Set when -fxray-instrument
                                                    ///< enabled.
 CODEGENOPT(XRayInstrumentInlinedIfAlways , 1, 0, Benign) ///< Set when -fxray-instrument-inlined-if-always is
                                                    ///< enabled.
-CODEGENOPT(XRayInstrumentOuterLoops , 1, 0, Benign) ///< Set when -fxray-instrument-outer-loops is
-                                                   ///< enabled.
+
 CODEGENOPT(StackSizeSection  , 1, 0, Benign) ///< Set when -fstack-size-section is enabled.
 
 ///< Set when -femit-compact-unwind-non-canonical is enabled.
