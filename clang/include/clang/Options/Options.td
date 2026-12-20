@@ -3481,12 +3481,6 @@ defm xray_instrument_inlined_if_always : BoolFOption<"xray-instrument-inlined-if
                                       "Instrument inlined functions annotated with xray_always_instrument">,
                               NegFlag<SetFalse>>;
 
-defm xray_instrument_outer_loops : BoolFOption<"xray-instrument-outer-loops",
-                              CodeGenOpts<"XRayInstrumentOuterLoops">, DefaultFalse,
-                              PosFlag<SetTrue, [], [ClangOption, CC1Option],
-                                      "Automatically perform XRay instrumentation on bodies of outer loops in all functions">,
-                              NegFlag<SetFalse>>;
-
 defm xray_shared : BoolFOption<"xray-shared",
   CodeGenOpts<"XRayShared">, DefaultFalse,
   PosFlag<SetTrue, [], [ClangOption, CC1Option],

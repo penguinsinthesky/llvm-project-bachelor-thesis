@@ -29,7 +29,6 @@ class XRayArgs {
   bool XRayRT = true;
   bool XRayInstrumentInlined = false;
   bool XRayInstrumentInlinedIfAlways = false;
-  bool XRayInstrumentOuterLoops = false;
   bool XRayShared = false;
 
 public:
