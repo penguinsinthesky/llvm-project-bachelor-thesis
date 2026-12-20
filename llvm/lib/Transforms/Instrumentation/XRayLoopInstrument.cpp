@@ -115,27 +115,4 @@ PreservedAnalyses XRayLoopInstrumentPass::run(Loop &L, LoopAnalysisManager &,
   return PreservedAnalyses::none();
 }
 
-PreservedAnalyses
-XRayOuterLoopInstrumentPass::run(Function &F, FunctionAnalysisManager &FAM) {
-  const auto &LI = FAM.getResult<LoopAnalysis>(F);
-
-  bool Modified = false;
-  int I = 0;
-
-  // iterating over LoopInfo yields outer loops only
-  for (const auto *OuterLoop : LI) {
-    if (getRegionName(*OuterLoop).has_value()) {
-      // loop is explicitly instrumented, don't touch here
-      continue;
-    }
-
-    instrumentLoopBody(*OuterLoop,
-                       "<outer-loop-" + Twine(I++) + ">" + F.getName());
-
-    Modified = true;
-  }
-
-  return Modified ? PreservedAnalyses::none() : PreservedAnalyses::all();
-}
-
 } // namespace llvm
