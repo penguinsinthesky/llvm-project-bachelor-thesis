@@ -98,6 +98,8 @@
 #include "llvm/Transforms/Instrumentation/SanitizerCoverage.h"
 #include "llvm/Transforms/Instrumentation/ThreadSanitizer.h"
 #include "llvm/Transforms/Instrumentation/TypeSanitizer.h"
+#include "llvm/Transforms/Instrumentation/XRayInlineInstrument.h"
+#include "llvm/Transforms/Instrumentation/XRayLoopInstrument.h"
 #include "llvm/Transforms/ObjCARC.h"
 #include "llvm/Transforms/Scalar/EarlyCSE.h"
 #include "llvm/Transforms/Scalar/GVN.h"
@@ -1117,6 +1119,46 @@ void EmitAssemblyHelper::RunOptimizationPipeline(
           [Options](ModulePassManager &MPM, OptimizationLevel Level) {
             MPM.addPass(InstrProfilingLoweringPass(*Options, false));
           });
+
+    if (CodeGenOpts.XRayInstrumentFunctions) {
+      PB.registerPipelineStartEPCallback([&](ModulePassManager &MPM,
+                                             OptimizationLevel Level) {
+        FunctionPassManager FPM;
+        FPM.addPass(LoopSimplifyPass());
+        FPM.addPass(createFunctionToLoopPassAdaptor(XRayLoopInstrumentPass()));
+        MPM.addPass(createModuleToFunctionPassAdaptor(std::move(FPM)));
+      });
+
+      bool AddPurgePass = false;
+      if (CodeGenOpts.XRayInstrumentInlined) {
+        // insert pass before optimizations are done so intrinsic calls will be
+        // inlined along with the function body
+        PB.registerPipelineStartEPCallback(
+            [](ModulePassManager &MPM, OptimizationLevel Level) {
+              MPM.addPass(XRayPreInlineAutoInstrumentPass());
+            });
+        AddPurgePass = true;
+      }
+
+      if (CodeGenOpts.XRayInstrumentInlinedIfAlways) {
+        // insert pass before optimizations are done so intrinsic calls will be
+        // inlined along with the function body
+        PB.registerPipelineStartEPCallback(
+            [](ModulePassManager &MPM, OptimizationLevel Level) {
+              MPM.addPass(XRayPreInlineInstrumentIfAlwaysPass());
+            });
+        AddPurgePass = true;
+      }
+
+      if (AddPurgePass) {
+        // insert "cleanup" pass after inlining
+        PB.registerOptimizerEarlyEPCallback([](ModulePassManager &MPM,
+                                               OptimizationLevel Level,
+                                               ThinOrFullLTOPhase Phase) {
+          MPM.addPass(XRayPostInlinePurgePass());
+        });
+      }
+    }
 
     // TODO: Consider passing the MemoryProfileOutput to the pass builder via
     // the PGOOptions, and set this up there.
