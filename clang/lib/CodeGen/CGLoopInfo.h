@@ -254,6 +254,11 @@ public:
   /// Set no progress for the next loop pushed.
   void setMustProgress(bool P) { StagedAttrs.MustProgress = P; }
 
+  /// Set name of XRay region for this loop
+  void setXRayRegionName(llvm::StringRef RegionName) {
+    StagedAttrs.XRayRegionName = std::make_optional(RegionName);
+  }
+
   /// Returns true if there is LoopInfo on the stack.
   bool hasInfo() const { return !Active.empty(); }
   /// Return the LoopInfo for the current loop. HasInfo should be called

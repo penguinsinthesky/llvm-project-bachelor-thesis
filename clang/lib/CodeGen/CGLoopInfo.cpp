@@ -428,6 +428,14 @@ SmallVector<Metadata *, 4> clang::CodeGen::LoopInfo::createMetadata(
     LoopProperties.push_back(MDNode::get(Ctx, Vals));
   }
 
+  // Setting clang::xray_instrument_loop attribute
+  if (Attrs.XRayRegionName.has_value()) {
+    const StringRef RegionName = Attrs.XRayRegionName.value();
+    Metadata *Vals[] = {MDString::get(Ctx, "llvm.loop.xray.instrument"),
+                        MDString::get(Ctx, RegionName)};
+    LoopProperties.push_back(MDNode::get(Ctx, Vals));
+  }
+
   llvm::append_range(LoopProperties, AdditionalLoopProperties);
   return createFullUnrollMetadata(Attrs, LoopProperties, HasUserTransforms);
 }

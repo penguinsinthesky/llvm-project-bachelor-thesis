@@ -18,6 +18,7 @@
 #define LLVM_CLANG_CODEGENUTILS_LOOPATTRIBUTES_H
 
 #include "llvm/ADT/ArrayRef.h"
+#include "llvm/ADT/StringRef.h"
 
 namespace clang {
 class ASTContext;
@@ -82,6 +83,10 @@ struct LoopAttributes {
 
   /// Value for whether the loop is required to make progress.
   bool MustProgress;
+
+  /// If this holds a value, the loop should be instrumented by XRay with the
+  /// contained region name.
+  std::optional<llvm::StringRef> XRayRegionName;
 };
 
 /// Update \p Attrs with the loop hints in \p StmtAttrs (`#pragma clang loop`,

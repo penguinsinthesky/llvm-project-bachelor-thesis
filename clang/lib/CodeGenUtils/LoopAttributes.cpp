@@ -24,7 +24,7 @@ LoopAttributes::LoopAttributes(bool IsParallel)
       UnrollCount(0), UnrollAndJamCount(0),
       DistributeEnable(LoopAttributes::Unspecified), PipelineDisabled(false),
       LICMDisabled(false), PipelineInitiationInterval(0), CodeAlign(0),
-      MustProgress(false) {}
+      MustProgress(false), XRayRegionName(std::nullopt) {}
 
 void LoopAttributes::clear() {
   IsParallel = false;
@@ -43,6 +43,7 @@ void LoopAttributes::clear() {
   PipelineInitiationInterval = 0;
   CodeAlign = 0;
   MustProgress = false;
+  XRayRegionName = std::nullopt;
 }
 
 void updateLoopAttributes(LoopAttributes &Attrs, ASTContext &Ctx,
@@ -272,6 +273,11 @@ void updateLoopAttributes(LoopAttributes &Attrs, ASTContext &Ctx,
   }
 
   Attrs.MustProgress = MustProgress;
+
+  if (const auto *XRayInstrumentLoop =
+          getSpecificAttr<XRayInstrumentLoopAttr>(StmtAttrs)) {
+    Attrs.XRayRegionName = XRayInstrumentLoop->getRegionName();
+  }
 
   if (CGOpts.OptimizationLevel > 0)
     // Disable unrolling for the loop, if unrolling is disabled (via
