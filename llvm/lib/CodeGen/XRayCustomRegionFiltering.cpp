@@ -31,6 +31,11 @@ static bool assertConvergence(
     const MachineFunction &MF,
     SmallDenseMap<const MachineBasicBlock *, DataflowFact> &ROuts) {
   for (const auto &Block : MF) {
+    if (const auto *BB = Block.getBasicBlock()) {
+      if (isa<UnreachableInst>(BB->getTerminator())) {
+        continue;
+      }
+    }
 
     auto CountIncoming = [](const DataflowFact &DF) {
       return count_if(DF,
